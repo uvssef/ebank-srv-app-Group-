@@ -28,11 +28,6 @@ export class AuthService {
     return this.roles().includes(role);
   }
 
-  // numero du client dans customer-service, ajoute au JWT par Keycloak
-  customerId(): number | undefined {
-    return this.keycloak.tokenParsed?.['customerId'];
-  }
-
   login(returnUrl = '/'): Promise<void> {
     return this.keycloak.login({ redirectUri: window.location.origin + returnUrl });
   }

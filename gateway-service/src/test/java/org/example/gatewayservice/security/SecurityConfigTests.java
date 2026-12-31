@@ -38,11 +38,14 @@ class SecurityConfigTests {
 
     @ParameterizedTest(name = "sans token : {0} {1} -> 401")
     @CsvSource({
-            "GET,  /customer-service/customers",
-            "GET,  /ebank-service/accounts",
-            "POST, /credit-service/credits",
-            "GET,  /credit-service/credits/mes-demandes",
-            "GET,  /ebank-bot/chat"
+            "GET, /customer-service/customers",
+            "GET, /ebank-service/accounts",
+            "POST, /credit-service/api/credits",
+            "GET, /credit-service/api/credits/mes-demandes",
+            "GET, /credit-service/api/credits/CR-2026-4F9A1C2B",
+            "POST, /credit-service/api/telegram/code",
+            "GET, /credit-service/api/telegram/association",
+            "GET, /ebank-bot/chat"
     })
     void sansTokenRetourne401(String method, String uri) {
         client.method(HttpMethod.valueOf(method)).uri(uri).exchange().expectStatus().isUnauthorized();
@@ -50,17 +53,20 @@ class SecurityConfigTests {
 
     @ParameterizedTest(name = "{0} : {1} {2} -> 403")
     @CsvSource({
-            "CLIENT,     GET,  /customer-service/customers",
-            "CLIENT,     GET,  /ebank-service/accounts",
-            "CLIENT,     GET,  /credit-service/credits",
-            "CLIENT,     PUT,  /credit-service/credits/1/accepter",
-            "CLIENT,     PUT,  /credit-service/credits/1/refuser",
-            "CONSEILLER, POST, /credit-service/credits",
-            "CONSEILLER, GET,  /credit-service/credits/mes-demandes",
-            "CONSEILLER, POST, /ebank-bot/telegram/code",
+            "CLIENT, GET, /customer-service/customers",
+            "CLIENT, GET, /ebank-service/accounts",
+            "CLIENT, GET, /credit-service/api/credits",
+            "CLIENT, GET, /credit-service/api/credits/statistiques",
+            "CLIENT, PUT, /credit-service/api/credits/CR-2026-4F9A1C2B/decision",
+            "CONSEILLER, POST, /credit-service/api/credits",
+            "CONSEILLER, GET, /credit-service/api/credits/mes-demandes",
+            "CONSEILLER, POST, /credit-service/api/telegram/code",
+            "CONSEILLER, GET, /credit-service/api/telegram/association",
+            "CONSEILLER, DELETE, /credit-service/api/telegram/association",
+            "CONSEILLER, POST, /credit-service/mcp",
             "CONSEILLER, POST, /customer-service/mcp",
-            "CONSEILLER, GET,  /ebank-service/actuator/env",
-            "CONSEILLER, GET,  /service-inconnu/test"
+            "CONSEILLER, GET, /ebank-service/actuator/env",
+            "CONSEILLER, GET, /service-inconnu/test"
     })
     void mauvaisRoleRetourne403(String role, String method, String uri) {
         as(role).method(HttpMethod.valueOf(method)).uri(uri).exchange().expectStatus().isForbidden();
@@ -69,13 +75,18 @@ class SecurityConfigTests {
     // la securite laisse passer ; 404 car aucun service n'est enregistre pendant le test
     @ParameterizedTest(name = "{0} : {1} {2} -> autorise")
     @CsvSource({
-            "CLIENT,     POST, /credit-service/credits",
-            "CLIENT,     GET,  /credit-service/credits/mes-demandes",
-            "CLIENT,     POST, /ebank-bot/telegram/code",
-            "CLIENT,     GET,  /ebank-bot/chat",
-            "CONSEILLER, GET,  /credit-service/credits",
-            "CONSEILLER, PUT,  /credit-service/credits/1/accepter",
-            "CONSEILLER, GET,  /ebank-service/accounts"
+            "CLIENT, POST, /credit-service/api/credits",
+            "CLIENT, GET, /credit-service/api/credits/mes-demandes",
+            "CLIENT, GET, /credit-service/api/credits/CR-2026-4F9A1C2B",
+            "CLIENT, POST, /credit-service/api/telegram/code",
+            "CLIENT, GET, /credit-service/api/telegram/association",
+            "CLIENT, DELETE, /credit-service/api/telegram/association",
+            "CLIENT, GET, /ebank-bot/chat",
+            "CONSEILLER, GET, /credit-service/api/credits",
+            "CONSEILLER, GET, /credit-service/api/credits/statistiques",
+            "CONSEILLER, GET, /credit-service/api/credits/CR-2026-4F9A1C2B",
+            "CONSEILLER, PUT, /credit-service/api/credits/CR-2026-4F9A1C2B/decision",
+            "CONSEILLER, GET, /ebank-service/accounts"
     })
     void bonRoleEstAutorise(String role, String method, String uri) {
         as(role).method(HttpMethod.valueOf(method)).uri(uri).exchange().expectStatus().isNotFound();
@@ -83,7 +94,7 @@ class SecurityConfigTests {
 
     @Test
     void requetePreflightAutoriseeSansToken() {
-        client.options().uri("http://localhost:9999/credit-service/credits")
+        client.options().uri("http://localhost:9999/credit-service/api/credits")
                 .header("Origin", "http://localhost:4200")
                 .header("Access-Control-Request-Method", "POST")
                 .header("Access-Control-Request-Headers", "authorization")

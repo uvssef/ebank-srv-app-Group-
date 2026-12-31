@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { USE_FAKE_CREDITS } from '../app.settings';
+import { errorMessageOf } from '../services/api-error';
 import { CreditService } from '../services/credit-service';
 
 @Component({
@@ -9,17 +9,16 @@ import { CreditService } from '../services/credit-service';
   selector: 'app-credit-form',
   templateUrl: './credit-form.html',
 })
-export class CreditForm {
+export class CreditFormPage {
   private creditService = inject(CreditService);
   private router = inject(Router);
-  fakeData = USE_FAKE_CREDITS;
   sending = signal(false);
   errorMessage = signal('');
 
+  // memes regles que CreditForm dans credit-service
   form = inject(NonNullableFormBuilder).group({
-    montant: [10000, [Validators.required, Validators.min(1000), Validators.max(1000000)]],
-    dureeMois: [12, [Validators.required, Validators.min(6), Validators.max(300)]],
-    motif: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(255)]],
+    montant: [10000, [Validators.required, Validators.min(0.01), Validators.pattern(/^\d{1,12}(\.\d{1,2})?$/)]],
+    duree: [12, [Validators.required, Validators.min(1), Validators.max(360), Validators.pattern(/^\d+$/)]],
   });
 
   submit() {
@@ -31,9 +30,9 @@ export class CreditForm {
     this.errorMessage.set('');
     this.creditService.create(this.form.getRawValue()).subscribe({
       next: () => this.router.navigateByUrl('/mes-demandes'),
-      error: () => {
+      error: (error) => {
         this.sending.set(false);
-        this.errorMessage.set("La demande n'a pas pu être envoyée. Réessayez.");
+        this.errorMessage.set(errorMessageOf(error, "La demande n'a pas pu être envoyée. Réessayez."));
       },
     });
   }

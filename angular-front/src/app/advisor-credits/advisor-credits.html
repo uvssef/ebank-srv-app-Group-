@@ -1,46 +1,97 @@
 <h1>Espace conseiller</h1>
-@if (fakeData) {
-  <div class="alert alert-info">Données fictives, remises à zéro quand la page est rechargée.</div>
-}
 @if (errorMessage()) {
   <div class="alert alert-danger">{{ errorMessage() }}</div>
 }
+
+<h2>Statistiques</h2>
+<div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+  <div>
+    <label class="form-label" for="debut">Du</label>
+    <input #debutInput id="debut" type="date" class="form-control" [value]="debut()" (change)="debut.set(debutInput.value)" />
+  </div>
+  <div>
+    <label class="form-label" for="fin">Au</label>
+    <input #finInput id="fin" type="date" class="form-control" [value]="fin()" (change)="fin.set(finInput.value)" />
+  </div>
+  <button id="afficher" type="button" class="btn btn-primary" (click)="loadStatistics()">Afficher</button>
+</div>
+@if (statistics(); as stats) {
+  <ul id="statistiques">
+    <li>Demandes : {{ stats.total }}</li>
+    <li>En attente : {{ stats.enAttente }}</li>
+    <li>Acceptées : {{ stats.acceptees }}</li>
+    <li>Refusées : {{ stats.refusees }}</li>
+    <li>
+      Délai moyen de décision :
+      @if (stats.delaiMoyenMinutes !== null) {
+        {{ stats.delaiMoyenMinutes | number: '1.0-1' }} min
+      } @else {
+        aucune décision
+      }
+    </li>
+  </ul>
+}
+
+<h2>Demandes de crédit</h2>
 @if (credits(); as list) {
   <table class="table">
     <thead>
       <tr>
+        <th>Référence</th>
         <th>Client</th>
+        <th>Canal</th>
         <th>Date</th>
         <th>Montant</th>
         <th>Durée</th>
-        <th>Motif</th>
         <th>Statut</th>
-        <th>Décision</th>
+        <th>Motif et décision</th>
       </tr>
     </thead>
     <tbody>
-      @for (credit of list; track credit.id) {
+      @for (credit of list; track credit.reference) {
         <tr>
+          <td>{{ credit.reference }}</td>
           <td>{{ credit.customerId }}</td>
-          <td>{{ credit.dateDemande | date: 'dd/MM/yyyy' }}</td>
+          <td>{{ credit.canal }}</td>
+          <td>{{ credit.dateDepot | date: 'dd/MM/yyyy HH:mm' }}</td>
           <td>{{ credit.montant }} DH</td>
-          <td>{{ credit.dureeMois }} mois</td>
-          <td>{{ credit.motif }}</td>
+          <td>{{ credit.duree }} mois</td>
           <td><span class="badge" [class]="badges[credit.statut]">{{ labels[credit.statut] }}</span></td>
           <td>
             @if (credit.statut === 'EN_ATTENTE') {
-              <button type="button" class="btn btn-success btn-sm me-2" [disabled]="processingId() === credit.id" (click)="decide(credit, true)">
+              <input
+                #motifInput
+                type="text"
+                class="form-control form-control-sm mb-2"
+                maxlength="255"
+                placeholder="Motif (obligatoire)"
+                [attr.aria-label]="'Motif pour ' + credit.reference"
+                (input)="setMotif(credit.reference, motifInput.value)"
+              />
+              <button
+                type="button"
+                class="btn btn-success btn-sm me-2"
+                [disabled]="!motifOf(credit.reference) || processing() === credit.reference"
+                (click)="decide(credit, true)"
+              >
                 Accepter
               </button>
-              <button type="button" class="btn btn-danger btn-sm" [disabled]="processingId() === credit.id" (click)="decide(credit, false)">
+              <button
+                type="button"
+                class="btn btn-danger btn-sm"
+                [disabled]="!motifOf(credit.reference) || processing() === credit.reference"
+                (click)="decide(credit, false)"
+              >
                 Refuser
               </button>
+            } @else {
+              {{ credit.motif }}
             }
           </td>
         </tr>
       } @empty {
         <tr>
-          <td colspan="7">Aucune demande.</td>
+          <td colspan="8">Aucune demande.</td>
         </tr>
       }
     </tbody>

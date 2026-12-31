@@ -1,18 +1,28 @@
 export type CreditStatus = 'EN_ATTENTE' | 'ACCEPTEE' | 'REFUSEE';
 
-// Ce que le client envoie. Pas de customerId : le backend le lit dans le JWT
-export interface CreditRequest {
+// Ce que le client envoie. Pas de customerId : credit-service le lit dans le JWT
+export interface CreditForm {
   montant: number;
-  dureeMois: number;
-  motif: string;
+  duree: number;
 }
 
-// Ce que l'API renvoie
-export interface Credit extends CreditRequest {
-  id: number;
+export interface Credit extends CreditForm {
+  reference: string;
   customerId: number;
   statut: CreditStatus;
-  dateDemande: string;
+  canal: 'ANGULAR' | 'TELEGRAM';
+  // motif de la decision, ecrit par le conseiller
+  motif: string | null;
+  dateDepot: string;
+  dateDecision: string | null;
+}
+
+export interface CreditStatistics {
+  total: number;
+  enAttente: number;
+  acceptees: number;
+  refusees: number;
+  delaiMoyenMinutes: number | null;
 }
 
 export const STATUS_LABELS: Record<CreditStatus, string> = {

@@ -5,7 +5,3 @@ export const KEYCLOAK_CONFIG = {
   realm: 'ebank',
   clientId: 'angular-front',
 };
-
-// Donnees fictives tant que les API d'Adam ne sont pas pretes : mettre false ensuite
-export const USE_FAKE_CREDITS = true;
-export const USE_FAKE_TELEGRAM = true;

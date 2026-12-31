@@ -32,39 +32,23 @@ et `conseiller1`. Leurs mots de passe sont dans `keycloak/import/ebank-realm.jso
 **Important :** la Gateway refuse toute API qui n'a pas de règle. Pour chaque nouvelle API,
 ajouter une ligne dans `SecurityConfig` (statistiques et relevés de Mehdi, par exemple).
 
-### Contrat proposé à Adam
+### API de crédit (`credit-service`, bloc d'Adam)
 
 | Méthode | URL via la Gateway | Rôle |
 | --- | --- | --- |
-| POST | `/credit-service/credits` | CLIENT |
-| GET | `/credit-service/credits/mes-demandes` | CLIENT |
-| GET | `/credit-service/credits` | CONSEILLER |
-| PUT | `/credit-service/credits/{id}/accepter` | CONSEILLER |
-| PUT | `/credit-service/credits/{id}/refuser` | CONSEILLER |
-| POST | `/ebank-bot/telegram/code` | CLIENT |
+| POST | `/credit-service/api/credits` | CLIENT |
+| GET | `/credit-service/api/credits/mes-demandes` | CLIENT |
+| GET | `/credit-service/api/credits/{reference}` | CLIENT propriétaire ou CONSEILLER |
+| GET | `/credit-service/api/credits` | CONSEILLER |
+| GET | `/credit-service/api/credits/statistiques` | CONSEILLER |
+| PUT | `/credit-service/api/credits/{reference}/decision` | CONSEILLER |
+| POST | `/credit-service/api/telegram/code` | CLIENT |
+| GET, DELETE | `/credit-service/api/telegram/association` | CLIENT |
 
-Corps envoyé pour une demande :
-
-```json
-{ "montant": 50000, "dureeMois": 48, "motif": "Achat voiture" }
-```
-
-Réponse :
-
-```json
-{
-  "id": 1, "customerId": 1, "montant": 50000, "dureeMois": 48, "motif": "Achat voiture",
-  "statut": "EN_ATTENTE", "dateDemande": "2026-12-30T10:00:00"
-}
-```
-
-Statuts : `EN_ATTENTE`, `ACCEPTEE`, `REFUSEE`. Réponse de `/telegram/code` : `{ "code": "..." }`.
+La Gateway vérifie le rôle. `credit-service` vérifie que le client est bien le propriétaire de la demande.
 
 Le `customerId` doit être lu dans le JWT, jamais dans le corps de la requête : sinon un client
 pourrait agir à la place d'un autre.
-
-Quand ces API sont prêtes, mettre `USE_FAKE_CREDITS` et `USE_FAKE_TELEGRAM` à `false` dans
-`angular-front/src/app/app.settings.ts`.
 
 ## Tests des accès interdits
 

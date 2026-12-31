@@ -21,6 +21,8 @@ public class SecurityConfig {
 
     private static final String CLIENT = "CLIENT";
     private static final String CONSEILLER = "CONSEILLER";
+    private static final String CREDITS = "/credit-service/api/credits";
+    private static final String TELEGRAM = "/credit-service/api/telegram";
 
     @Bean
     SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
@@ -38,15 +40,19 @@ public class SecurityConfig {
                         .pathMatchers("/customer-service/**", "/ebank-service/**").hasRole(CONSEILLER)
 
                         // credits : le client depose et suit ses demandes, le conseiller decide
-                        .pathMatchers(HttpMethod.POST, "/credit-service/credits").hasRole(CLIENT)
-                        .pathMatchers(HttpMethod.GET, "/credit-service/credits/mes-demandes").hasRole(CLIENT)
-                        .pathMatchers(HttpMethod.GET, "/credit-service/credits").hasRole(CONSEILLER)
-                        .pathMatchers(HttpMethod.PUT,
-                                "/credit-service/credits/*/accepter",
-                                "/credit-service/credits/*/refuser").hasRole(CONSEILLER)
+                        .pathMatchers(HttpMethod.POST, CREDITS).hasRole(CLIENT)
+                        .pathMatchers(HttpMethod.GET, CREDITS + "/mes-demandes").hasRole(CLIENT)
+                        .pathMatchers(HttpMethod.GET, CREDITS, CREDITS + "/statistiques").hasRole(CONSEILLER)
+                        .pathMatchers(HttpMethod.PUT, CREDITS + "/*/decision").hasRole(CONSEILLER)
+                        // une seule demande : credit-service verifie que le client en est le proprietaire
+                        .pathMatchers(HttpMethod.GET, CREDITS + "/*").hasAnyRole(CLIENT, CONSEILLER)
 
-                        // chatbot et association du compte Telegram
-                        .pathMatchers(HttpMethod.POST, "/ebank-bot/telegram/code").hasRole(CLIENT)
+                        // association du compte Telegram
+                        .pathMatchers(HttpMethod.POST, TELEGRAM + "/code").hasRole(CLIENT)
+                        .pathMatchers(HttpMethod.GET, TELEGRAM + "/association").hasRole(CLIENT)
+                        .pathMatchers(HttpMethod.DELETE, TELEGRAM + "/association").hasRole(CLIENT)
+
+                        // chatbot
                         .pathMatchers(HttpMethod.GET, "/ebank-bot/chat", "/ebank-bot/chat/stream").authenticated()
 
                         // tout ce qui n'est pas liste est refuse : ajouter une regle pour chaque nouvelle API
