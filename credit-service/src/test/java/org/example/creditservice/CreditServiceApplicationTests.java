@@ -12,13 +12,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -30,6 +37,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @AutoConfigureMockMvc
 class CreditServiceApplicationTests {
+    // Remplace Keycloak pendant les tests : "CLIENT.1" devient un JWT avec le role CLIENT
+    // et le customerId 1. Tout autre token est refuse.
+    @TestConfiguration
+    static class FauxKeycloak {
+        @Bean
+        JwtDecoder jwtDecoder() {
+            return token -> {
+                if (!token.matches("(CLIENT|CONSEILLER)\\.\\d*")) throw new BadJwtException("token invalide");
+                String[] parts = token.split("\\.");
+                Jwt.Builder jwt = Jwt.withTokenValue(token).header("alg", "none").subject("test")
+                        .claim("realm_access", Map.of("roles", List.of(parts[0])));
+                if (parts.length > 1) jwt.claim("customerId", Long.valueOf(parts[1]));
+                return jwt.build();
+            };
+        }
+    }
+
     private static final String CREDIT = "{\"montant\": 50000, \"duree\": 24}";
 
     @Autowired MockMvc mvc;
@@ -46,11 +70,11 @@ class CreditServiceApplicationTests {
     }
 
     private MockHttpServletRequestBuilder client(MockHttpServletRequestBuilder request, long id) {
-        return request.header("X-Role", "CLIENT").header("X-Customer-Id", id).contentType(MediaType.APPLICATION_JSON);
+        return request.header("Authorization", "Bearer CLIENT." + id).contentType(MediaType.APPLICATION_JSON);
     }
 
     private MockHttpServletRequestBuilder conseiller(MockHttpServletRequestBuilder request) {
-        return request.header("X-Role", "CONSEILLER").contentType(MediaType.APPLICATION_JSON);
+        return request.header("Authorization", "Bearer CONSEILLER.").contentType(MediaType.APPLICATION_JSON);
     }
 
     private String deposer(long customerId) throws Exception {
@@ -110,6 +134,23 @@ class CreditServiceApplicationTests {
                 .content("{\"acceptee\": true, \"motif\": \"x\"}")).andExpect(status().isForbidden());
         mvc.perform(get("/api/credits/mes-demandes")).andExpect(status().isUnauthorized());
         mvc.perform(client(get("/api/credits/mes-demandes"), 2)).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void lesAnciensEnTetesNeDonnentPlusAucunDroit() throws Exception {
+        mvc.perform(get("/api/credits").header("X-Role", "CONSEILLER")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/credits").header("Authorization", "Bearer faux")).andExpect(status().isUnauthorized());
+        // un vrai client 1 qui ajoute de faux en-tetes reste le client 1
+        deposer(2);
+        mvc.perform(client(get("/api/credits/mes-demandes"), 1).header("X-Customer-Id", 2))
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(client(get("/api/credits"), 1).header("X-Role", "CONSEILLER")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void unClientSansCustomerIdEstRefuse() throws Exception {
+        mvc.perform(get("/api/credits/mes-demandes").header("Authorization", "Bearer CLIENT."))
+                .andExpect(status().isForbidden());
     }
 
     @Test

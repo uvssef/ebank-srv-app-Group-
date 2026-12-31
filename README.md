@@ -245,7 +245,7 @@ Via la Gateway : `http://localhost:9999/credit-service`. Directement : [Swagger 
 
 Corps du dépôt : `{"montant": 50000, "duree": 24}`. Corps de la décision : `{"acceptee": true, "motif": "Bon dossier"}`.
 
-**Provisoire, avant Keycloak :** l'identité est simulée avec les en-têtes `X-Role` (`CLIENT` ou `CONSEILLER`) et `X-Customer-Id` (`1`, `2` ou `3`). Seule la classe `CurrentUser` est à remplacer.
+**Sécurité :** chaque requête doit porter un JWT de Keycloak (`Authorization: Bearer ...`). `credit-service` vérifie lui-même la signature, puis lit le rôle dans `realm_access.roles` et le client dans `customerId`. Sans token valide : 401. Mauvais rôle ou demande d'un autre client : 403.
 
 ## Commandes Telegram
 
