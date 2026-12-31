@@ -1,0 +1,17 @@
+# Keycloak pour le developpement local uniquement (mode start-dev, base H2 du conteneur).
+# Demarrer :          docker compose up -d
+# Repartir de zero :  docker compose down   puis   docker compose up -d
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    container_name: ebank-keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+    ports:
+      # accessible seulement depuis cette machine
+      - "127.0.0.1:8080:8080"
+    volumes:
+      # ebank-realm.json est importe au premier demarrage
+      - ./import:/opt/keycloak/data/import:ro

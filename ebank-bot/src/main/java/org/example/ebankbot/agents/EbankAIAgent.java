@@ -27,10 +27,15 @@ public class EbankAIAgent {
                 .build();
     }
 
-    public String chat(Prompt prompt) {
-        return chatClient.prompt(prompt).call().content();
+    // conversationId : chaque conversation garde son propre historique
+    public String chat(Prompt prompt, String conversationId) {
+        return chatClient.prompt(prompt)
+                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
+                .call().content();
     }
-    public Flux<String> chatStream(Prompt prompt) {
-        return chatClient.prompt(prompt).stream().content();
+    public Flux<String> chatStream(Prompt prompt, String conversationId) {
+        return chatClient.prompt(prompt)
+                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
+                .stream().content();
     }
 }

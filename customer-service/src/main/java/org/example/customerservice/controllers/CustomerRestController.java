@@ -22,7 +22,7 @@ public class CustomerRestController {
     public Customer findCustomerById(@PathVariable("id") Long id){
         return customerService.findCustomerById(id);
     }
-    @PostMapping("/customers/")
+    @PostMapping("/customers")
     public Customer saveCustomer(@RequestBody Customer customer){
         return customerService.saveCustomer(customer);
     }

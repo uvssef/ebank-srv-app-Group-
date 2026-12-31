@@ -1,0 +1,7 @@
+<h1>Bienvenue sur Ebank</h1>
+@if (authService.isAuthenticated()) {
+  <p>Bonjour {{ authService.username() }}. Choisissez une page dans le menu.</p>
+} @else {
+  <p>Connectez-vous pour accéder à vos services.</p>
+  <button type="button" class="btn btn-primary" (click)="authService.login()">Se connecter</button>
+}

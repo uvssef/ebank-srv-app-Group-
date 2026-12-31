@@ -1,0 +1,36 @@
+<h1>Mes demandes</h1>
+@if (fakeData) {
+  <div class="alert alert-info">Données fictives, remises à zéro quand la page est rechargée.</div>
+}
+@if (errorMessage()) {
+  <div class="alert alert-danger">{{ errorMessage() }}</div>
+}
+@if (credits(); as list) {
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Montant</th>
+        <th>Durée</th>
+        <th>Motif</th>
+        <th>Statut</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (credit of list; track credit.id) {
+        <tr>
+          <td>{{ credit.dateDemande | date: 'dd/MM/yyyy' }}</td>
+          <td>{{ credit.montant }} DH</td>
+          <td>{{ credit.dureeMois }} mois</td>
+          <td>{{ credit.motif }}</td>
+          <td><span class="badge" [class]="badges[credit.statut]">{{ labels[credit.statut] }}</span></td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="5">Vous n'avez pas encore de demande.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}
+<a class="btn btn-primary" routerLink="/credit">Nouvelle demande</a>

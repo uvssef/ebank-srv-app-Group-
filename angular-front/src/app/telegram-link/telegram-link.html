@@ -1,0 +1,12 @@
+<h1>Associer mon compte Telegram</h1>
+@if (fakeData) {
+  <div class="alert alert-info">Code fictif : le bot ne le reconnaîtra pas encore.</div>
+}
+<p>Créez un code, puis envoyez-le au bot Ebank dans Telegram.</p>
+<button type="button" class="btn btn-primary" (click)="createCode()">Créer un code</button>
+@if (code()) {
+  <p class="mt-3">Envoyez ce message au bot : <code>/lier {{ code() }}</code></p>
+}
+@if (errorMessage()) {
+  <div class="alert alert-danger mt-3">{{ errorMessage() }}</div>
+}

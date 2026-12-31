@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 
+import java.util.UUID;
+
 @RestController
 public class EbankChatbotController {
     private EbankAIAgent ebankAIAgent;
@@ -16,11 +18,20 @@ public class EbankChatbotController {
         this.ebankAIAgent = ebankAIAgent;
     }
     @GetMapping(value = "/chat", produces = MediaType.TEXT_PLAIN_VALUE)
-    public String chat(@RequestParam(name = "query", defaultValue = "Bonjour") String query){
-        return ebankAIAgent.chat(new Prompt(query));
+    public String chat(@RequestParam(name = "query", defaultValue = "Bonjour") String query,
+                       @RequestParam(name = "conversationId", required = false) String conversationId){
+        return ebankAIAgent.chat(new Prompt(query), conversationIdOrNew(conversationId));
     }
     @GetMapping(value = "/chat/stream", produces = "text/plain;charset=UTF-8")
-    public Flux<String> chatStream(@RequestParam(name = "query", defaultValue = "Bonjour") String query){
-        return ebankAIAgent.chatStream(new Prompt(query));
+    public Flux<String> chatStream(@RequestParam(name = "query", defaultValue = "Bonjour") String query,
+                                   @RequestParam(name = "conversationId", required = false) String conversationId){
+        return ebankAIAgent.chatStream(new Prompt(query), conversationIdOrNew(conversationId));
+    }
+
+    // sans identifiant, chaque requete est une nouvelle conversation
+    private String conversationIdOrNew(String conversationId) {
+        return conversationId == null || conversationId.isBlank()
+                ? UUID.randomUUID().toString()
+                : conversationId;
     }
 }

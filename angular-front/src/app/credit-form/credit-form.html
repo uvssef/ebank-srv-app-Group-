@@ -1,0 +1,31 @@
+<h1>Demander un crédit</h1>
+@if (fakeData) {
+  <div class="alert alert-info">Données fictives : la demande n'est pas enregistrée sur le serveur.</div>
+}
+<form [formGroup]="form" (ngSubmit)="submit()" style="max-width: 500px">
+  <div class="mb-3">
+    <label class="form-label" for="montant">Montant (DH)</label>
+    <input id="montant" type="number" class="form-control" formControlName="montant" />
+    @if (form.controls.montant.touched && form.controls.montant.invalid) {
+      <div class="text-danger">Le montant doit être entre 1 000 et 1 000 000 DH.</div>
+    }
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="dureeMois">Durée (mois)</label>
+    <input id="dureeMois" type="number" class="form-control" formControlName="dureeMois" />
+    @if (form.controls.dureeMois.touched && form.controls.dureeMois.invalid) {
+      <div class="text-danger">La durée doit être entre 6 et 300 mois.</div>
+    }
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="motif">Motif</label>
+    <input id="motif" type="text" class="form-control" formControlName="motif" />
+    @if (form.controls.motif.touched && form.controls.motif.invalid) {
+      <div class="text-danger">Le motif est obligatoire (255 caractères maximum).</div>
+    }
+  </div>
+  @if (errorMessage()) {
+    <div class="alert alert-danger">{{ errorMessage() }}</div>
+  }
+  <button type="submit" class="btn btn-primary" [disabled]="sending()">Envoyer la demande</button>
+</form>

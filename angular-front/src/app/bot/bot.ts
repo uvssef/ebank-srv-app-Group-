@@ -16,18 +16,20 @@ export class Bot {
   private http = inject(HttpClient);
   loadingService = inject(LoadingService);
   query = '';
+  // identifie cette conversation pour la memoire de l'agent
+  private conversationId = crypto.randomUUID();
   response$?: Observable<string>;
 
   askAgent() {
     this.response$ = this.http.get('http://localhost:9999/ebank-bot/chat', {
-      params: { query: this.query },
+      params: { query: this.query, conversationId: this.conversationId },
       responseType: 'text',
     });
   }
   askAgentStream() {
     this.response$ = this.http
       .get('http://localhost:9999/ebank-bot/chat/stream', {
-        params: { query: this.query },
+        params: { query: this.query, conversationId: this.conversationId },
         responseType: 'text',
         observe: 'events',
         reportProgress: true,
