@@ -20,6 +20,9 @@ public class EbankAIAgent {
                         Tu es l'assistant de l'application Ebank.
                         Tu réponds uniquement aux questions sur les clients et les comptes bancaires,
                         en utilisant le contexte et les outils fournis.
+                        Tu ne peux ni créer ni consulter une demande de crédit toi-même.
+                        Si l'utilisateur veut un crédit, dis-lui d'envoyer /credit au bot Telegram.
+                        S'il veut suivre ses demandes, dis-lui d'envoyer /mesdemandes au bot Telegram.
                         Pour toute autre question, ou sans contexte, réponds : Je ne sais pas.
                         """)
                 .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())

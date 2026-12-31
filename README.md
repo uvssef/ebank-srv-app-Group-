@@ -208,3 +208,87 @@ Formulaire du chatbot :
 Réponse du chatbot, obtenue via MCP et affichée en tableau :
 
 ![Réponse du chatbot dans Angular](docs/images/angular-chatbot.png)
+
+---
+
+# Projet Ebank — Partie groupe : Crédit, MCP et Telegram
+
+## Description
+
+Cette partie ajoute `credit-service`, un microservice de demandes de crédit avec sa propre base. Le client dépose une demande depuis Angular ou depuis Telegram, et le conseiller l'accepte ou la refuse avec un motif.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Angular] -->|REST| G[Gateway : 9999]
+    G --> CR[Credit Service : 8059]
+    TG[Telegram] --> BOT[Ebank Bot : 8058]
+    BOT -->|MCP après confirmation| CR
+    CR --> DB[(H2 Credit)]
+```
+
+## API
+
+Via la Gateway : `http://localhost:9999/credit-service`. Directement : [Swagger Credit](http://localhost:8059/swagger-ui.html).
+
+| Méthode | URL | Rôle |
+| --- | --- | --- |
+| POST | `/api/credits` | Client |
+| GET | `/api/credits/mes-demandes` | Client |
+| GET | `/api/credits/{reference}` | Client propriétaire ou conseiller |
+| GET | `/api/credits` | Conseiller |
+| PUT | `/api/credits/{reference}/decision` | Conseiller |
+| GET | `/api/credits/statistiques?debut=2026-12-01&fin=2026-12-31` | Conseiller |
+| POST | `/api/telegram/code` | Client |
+| GET, DELETE | `/api/telegram/association` | Client |
+
+Corps du dépôt : `{"montant": 50000, "duree": 24}`. Corps de la décision : `{"acceptee": true, "motif": "Bon dossier"}`.
+
+**Sécurité :** chaque requête doit porter un JWT de Keycloak (`Authorization: Bearer ...`). `credit-service` vérifie lui-même la signature, puis lit le rôle dans `realm_access.roles` et le client dans `customerId`. Sans token valide : 401. Mauvais rôle ou demande d'un autre client : 403.
+
+## Commandes Telegram
+
+| Commande | Effet |
+| --- | --- |
+| `/lier CODE` | Associe le compte Telegram avec le code généré par `/api/telegram/code` (valable 5 minutes, une seule fois) |
+| `/credit` | Montant, durée, récapitulatif, puis Confirmer ou Annuler |
+| `/mesdemandes` | Statut de ses propres demandes (extension) |
+| `/annuler` | Abandonne la demande en cours |
+
+## Choix techniques
+
+- Avant la confirmation, le brouillon reste dans le bot : un échange interrompu ne crée aucune demande.
+- Les outils MCP reçoivent le `chatId`, jamais le `customerId`. Le client est retrouvé avec l'association vérifiée.
+- Les outils MCP de crédit ne sont pas donnés au LLM. Le code les appelle après le clic sur Confirmer.
+- `/mcp` exige une clé partagée avec `ebank-bot` (`CREDIT_MCP_KEY`, avec une valeur de développement par défaut).
+
+## Démarrage
+
+Démarrer Discovery, Customer, Ebank, **Credit**, Gateway, puis Ebank Bot en dernier. Les données H2 et les associations Telegram sont effacées quand `credit-service` redémarre.
+
+## Résultats
+
+`credit-service` enregistré dans Eureka :
+
+![credit-service dans Eureka](docs/images/credit-eureka.png)
+
+### Telegram
+
+| Association et dépôt confirmé | Demande interrompue : rien n'est créé |
+| --- | --- |
+| <img src="docs/images/credit-telegram-depot.png" alt="Dépôt d'un crédit dans Telegram" width="320"> | <img src="docs/images/credit-telegram-interrompu.png" alt="Demande interrompue avant confirmation" width="320"> |
+
+### API
+
+Dépôt par l'API utilisée par Angular (test avec Swagger), code 201 :
+
+![Dépôt par l'API](docs/images/credit-depot-angular.png)
+
+Un client ne peut pas lire la demande d'un autre, code 403 :
+
+![Accès interdit](docs/images/credit-acces-interdit.png)
+
+Une demande traitée garde sa décision, code 409 :
+
+![Demande déjà traitée](docs/images/credit-deja-traitee.png)
