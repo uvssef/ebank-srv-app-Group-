@@ -230,6 +230,8 @@ flowchart LR
     CR --> DB[(H2 Credit)]
 ```
 
+Schéma complet du projet, rôle de Keycloak et détail des deux parcours de dépôt : [docs/architecture.md](docs/architecture.md).
+
 ## API
 
 Via la Gateway : `http://localhost:9999/credit-service`. Directement : [Swagger Credit](http://localhost:8059/swagger-ui.html).
