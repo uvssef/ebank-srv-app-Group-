@@ -100,7 +100,7 @@ class CreditConversationTest {
 
     @Test
     void ilFautUnCompteAssocie() {
-        doThrow(new CreditRefuseException("non associé")).when(client).verifierAssociation(CHAT);
+        doThrow(new CreditRefuseException("non associé")).when(client).clientAssocie(CHAT);
         assertEquals("non associé", envoyer("/credit").texte());
         assertTrue(conversation.traiterMessage(CHAT, "50000").isEmpty());
     }

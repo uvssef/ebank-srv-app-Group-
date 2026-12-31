@@ -124,6 +124,8 @@ Démarrer dans cet ordre : Discovery Service, Customer Service, Ebank Service, G
 
 ## Tester le chatbot
 
+Depuis l'ajout de Keycloak, `/chat` demande un JWT : utiliser la page Chatbot d'Angular. Les URL ci-dessous datent de la partie 2.
+
 | URL | Description |
 | --- | --- |
 | `http://localhost:8058/chat?query=Bonjour` | Test du LLM |
@@ -261,7 +263,19 @@ Corps du dépôt : `{"montant": 50000, "duree": 24}`. Corps de la décision : `{
 - Avant la confirmation, le brouillon reste dans le bot : un échange interrompu ne crée aucune demande.
 - Les outils MCP reçoivent le `chatId`, jamais le `customerId`. Le client est retrouvé avec l'association vérifiée.
 - Les outils MCP de crédit ne sont pas donnés au LLM. Le code les appelle après le clic sur Confirmer.
-- `/mcp` exige une clé partagée avec `ebank-bot` (`CREDIT_MCP_KEY`, avec une valeur de développement par défaut).
+- `/mcp` exige une clé partagée avec `ebank-bot` (`CREDIT_MCP_KEY`). **La valeur par défaut, `cle-mcp-dev`, est publique : elle sert seulement au développement local.** Pour un autre usage, définir la même variable d'environnement `CREDIT_MCP_KEY` pour `credit-service` et `ebank-bot`.
+
+## Sécurité du chatbot
+
+L'agent choisit ses outils selon l'utilisateur, identifié par le JWT ou par l'association Telegram :
+
+| Utilisateur | Outils donnés au LLM |
+| --- | --- |
+| Client | `monProfil` et `mesComptes`, sans paramètre : seulement ses données |
+| Conseiller | Tous les outils de `customer-service` et `ebank-service` |
+| Compte Telegram non associé, Discord | Aucun |
+
+La protection est dans le code et non dans le prompt : si le LLM demande un outil qu'il n'a pas reçu, l'appel échoue. L'historique est aussi séparé par utilisateur.
 
 ## Démarrage
 
@@ -269,26 +283,40 @@ Démarrer Discovery, Customer, Ebank, **Credit**, Gateway, puis Ebank Bot en der
 
 ## Résultats
 
-`credit-service` enregistré dans Eureka :
+Scénario complet, testé avec Keycloak, Angular et Telegram. Les cinq services dans Eureka :
 
-![credit-service dans Eureka](docs/images/credit-eureka.png)
+![Services dans Eureka](docs/images/credit-eureka.png)
 
-### Telegram
+### Deux dépôts par le même client
 
-| Association et dépôt confirmé | Demande interrompue : rien n'est créé |
+`client1` dépose une demande depuis Angular et une autre depuis Telegram. Une demande interrompue ne crée rien.
+
+| Telegram : association et dépôt confirmé | Telegram : demande interrompue |
 | --- | --- |
 | <img src="docs/images/credit-telegram-depot.png" alt="Dépôt d'un crédit dans Telegram" width="320"> | <img src="docs/images/credit-telegram-interrompu.png" alt="Demande interrompue avant confirmation" width="320"> |
 
-### API
+Les deux demandes apparaissent dans son espace :
 
-Dépôt par l'API utilisée par Angular (test avec Swagger), code 201 :
+![Les deux demandes de client1](docs/images/credit-deux-demandes.png)
 
-![Dépôt par l'API](docs/images/credit-depot-angular.png)
+### Décision du conseiller
 
-Un client ne peut pas lire la demande d'un autre, code 403 :
+`conseiller1` voit les deux canaux et doit écrire un motif pour décider :
 
-![Accès interdit](docs/images/credit-acces-interdit.png)
+![Espace conseiller](docs/images/credit-conseiller.png)
 
-Une demande traitée garde sa décision, code 409 :
+Le client voit la décision et le motif :
 
-![Demande déjà traitée](docs/images/credit-deja-traitee.png)
+![Décision visible par le client](docs/images/credit-decision-client.png)
+
+### Accès interdits
+
+`client2` ne voit pas les demandes de `client1` et ne peut pas ouvrir l'espace conseiller :
+
+![Aucune demande pour client2](docs/images/credit-client2-vide.png)
+
+![Accès refusé](docs/images/credit-acces-interdit.png)
+
+Le chatbot refuse de donner les comptes d'un autre client :
+
+<img src="docs/images/credit-chatbot-protege.png" alt="Le chatbot refuse les comptes du client 2" width="320">

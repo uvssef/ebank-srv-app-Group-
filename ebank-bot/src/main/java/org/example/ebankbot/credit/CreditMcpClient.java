@@ -31,8 +31,9 @@ public class CreditMcpClient {
         appeler("associerCompteTelegram", Map.of("chatId", chatId, "code", code));
     }
 
-    public void verifierAssociation(long chatId) {
-        appeler("verifierAssociation", Map.of("chatId", chatId));
+    // Retourne le customerId associe a ce compte Telegram, ou refuse s'il n'y en a pas
+    public long clientAssocie(long chatId) {
+        return Long.parseLong(appeler("clientAssocie", Map.of("chatId", chatId)));
     }
 
     // Retourne la reference de la demande

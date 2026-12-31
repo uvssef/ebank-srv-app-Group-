@@ -57,6 +57,6 @@ vérifie les 401, les 403 et les accès autorisés, sans Keycloak ni les autres 
 
 ## Limites connues
 
-- Les ports 8056, 8057 et 8058 restent ouverts sans token : seule la Gateway est protégée.
-- Le chatbot utilise des outils qui lisent les données de tous les clients. Un client connecté peut
-  donc demander les comptes d'un autre : à corriger côté chatbot en filtrant par `customerId`.
+- Les ports 8056 et 8057 restent ouverts sans token : `credit-service` et `ebank-bot` vérifient le JWT,
+  mais `customer-service` et `ebank-service` sont protégés seulement par la Gateway.
+- La clé MCP par défaut est publique : elle sert seulement au développement local.

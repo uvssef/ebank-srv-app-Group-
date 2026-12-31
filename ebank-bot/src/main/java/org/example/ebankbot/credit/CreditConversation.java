@@ -92,7 +92,7 @@ public class CreditConversation {
 
     private Reponse commencer(long chatId) {
         return executer(() -> {
-            creditClient.verifierAssociation(chatId);
+            creditClient.clientAssocie(chatId);
             brouillons.put(chatId, new Brouillon(UUID.randomUUID().toString(), null, null, expiration()));
             return new Reponse("Quel montant souhaitez-vous emprunter, en dirhams ? (exemple : 50000)\n"
                     + "Envoyez /annuler pour arrêter.");

@@ -199,7 +199,8 @@ class CreditServiceApplicationTests {
         mcpTools.associerCompteTelegram(100L, genererCode(1));
         // le meme client change de telephone
         mcpTools.associerCompteTelegram(200L, genererCode(1));
-        assertThrows(ApiException.class, () -> mcpTools.verifierAssociation(100L));
+        assertThrows(ApiException.class, () -> mcpTools.clientAssocie(100L));
+        assertEquals("1", mcpTools.clientAssocie(200L));
         // le meme telephone passe a un autre client
         mcpTools.associerCompteTelegram(200L, genererCode(2));
         assertEquals(1, linkRepository.count());

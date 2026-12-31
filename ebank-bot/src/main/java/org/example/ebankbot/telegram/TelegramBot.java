@@ -3,7 +3,10 @@ package org.example.ebankbot.telegram;
 import jakarta.annotation.PostConstruct;
 import org.example.ebankbot.agents.EbankAIAgent;
 import org.example.ebankbot.credit.CreditConversation;
+import org.example.ebankbot.credit.CreditMcpClient;
+import org.example.ebankbot.credit.CreditRefuseException;
 import org.example.ebankbot.credit.Reponse;
+import org.example.ebankbot.security.Utilisateur;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.content.Media;
@@ -46,10 +49,12 @@ public class TelegramBot extends TelegramLongPollingBot {
     private String telegramBotUsername;
     private EbankAIAgent aiAgent;
     private CreditConversation creditConversation;
+    private CreditMcpClient creditClient;
 
-    public TelegramBot(EbankAIAgent aiAgent, CreditConversation creditConversation) {
+    public TelegramBot(EbankAIAgent aiAgent, CreditConversation creditConversation, CreditMcpClient creditClient) {
         this.aiAgent = aiAgent;
         this.creditConversation = creditConversation;
+        this.creditClient = creditClient;
     }
 
     @PostConstruct
@@ -84,6 +89,11 @@ public class TelegramBot extends TelegramLongPollingBot {
                 }
             }
 
+            // un groupe partage le meme chatId : on ne sait pas qui parle
+            if (!message.isUserMessage()) return;
+            Optional<Utilisateur> utilisateur = identifier(chatId);
+            if (utilisateur.isEmpty()) return;
+
             List<Media> mediaList = new ArrayList<>();
             if (message.hasPhoto()) {
                 // Telegram envoie la photo en plusieurs tailles, la derniere est la plus grande
@@ -102,11 +112,24 @@ public class TelegramBot extends TelegramLongPollingBot {
                     .media(mediaList)
                     .build();
             sendTypingQuestion(chatId);
-            String answer = aiAgent.chat(new Prompt(userMessage), "telegram-" + chatId);
+            String answer = aiAgent.chat(new Prompt(userMessage), "telegram-" + chatId, utilisateur.get());
             sendTextMessage(chatId, answer);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    // Le client est retrouve avec l'association verifiee. Vide si le bot a deja repondu.
+    private Optional<Utilisateur> identifier(long chatId) throws TelegramApiException {
+        try {
+            return Optional.of(Utilisateur.client(creditClient.clientAssocie(chatId)));
+        } catch (CreditRefuseException e) {
+            sendTextMessage(chatId, e.getMessage()
+                    + ".\nGénérez un code dans votre espace E-Bank, puis envoyez : /lier VOTRE_CODE");
+        } catch (RuntimeException e) {
+            sendTextMessage(chatId, "Le service est indisponible pour le moment. Réessayez dans quelques minutes.");
+        }
+        return Optional.empty();
     }
 
     // Clic sur Confirmer ou Annuler

@@ -40,12 +40,11 @@ public class CreditMcpTools {
         return "OK";
     }
 
-    @McpTool(name = "verifierAssociation",
-            description = "Check that a Telegram chat is associated with an E-Bank customer")
-    public String verifierAssociation(
+    @McpTool(name = "clientAssocie",
+            description = "Get the id of the E-Bank customer associated with a Telegram chat")
+    public String clientAssocie(
             @McpToolParam(description = "The Telegram chat id") Long chatId) {
-        linkService.clientAssocie(chatId);
-        return "OK";
+        return linkService.clientAssocie(chatId).toString();
     }
 
     @McpTool(name = "deposerDemandeCredit",

@@ -4,6 +4,7 @@ import com.zgamelogic.discord.annotations.DiscordController;
 import com.zgamelogic.discord.annotations.DiscordMapping;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import org.example.ebankbot.agents.EbankAIAgent;
+import org.example.ebankbot.security.Utilisateur;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.context.annotation.Profile;
 
@@ -26,7 +27,8 @@ public class DiscordBot {
         if (query.isBlank()) return;
         // un historique par utilisateur et par salon
         String conversationId = "discord-" + event.getChannel().getId() + "-" + event.getAuthor().getId();
-        String response = ebankAIAgent.chat(new Prompt(query), conversationId);
+        // Discord n'est lie a aucun client E-Bank : pas d'acces aux donnees
+        String response = ebankAIAgent.chat(new Prompt(query), conversationId, Utilisateur.inconnu());
         for (int i = 0; i < response.length(); i += MAX_LENGTH) {
             String part = response.substring(i, Math.min(response.length(), i + MAX_LENGTH));
             event.getChannel().sendMessage(part).queue();
