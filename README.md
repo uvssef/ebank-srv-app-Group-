@@ -322,3 +322,71 @@ Le client voit la décision et le motif :
 Le chatbot refuse de donner les comptes d'un autre client :
 
 <img src="docs/images/credit-chatbot-protege.png" alt="Le chatbot refuse les comptes du client 2" width="320">
+
+---
+
+# Projet Ebank — Partie groupe : Kafka et Spring Batch
+
+## Description
+
+Chaque débit ou crédit d'un compte publie un événement dans **Kafka**. `data-analytics-service` consomme ces événements et envoie des statistiques en temps réel au conseiller. `releves-service` produit les relevés de compte avec un job **Spring Batch**, téléchargeables en CSV par le conseiller et par le client.
+
+## Architecture
+
+```
+Angular ──► Gateway (JWT) ──► ebank-service ──(operations-topic)──► Kafka ──► data-analytics-service ──(SSE)──► Angular
+                          └─► releves-service ──(OpenFeign)──► ebank-service + customer-service
+```
+
+| Module | Rôle | Port |
+| --- | --- | ---: |
+| `kafka/docker-compose.yml` | Kafka en mode KRaft (sans Zookeeper) | 9092 |
+| `ebank-service` | + opérations (débit, crédit, virement) et producteur Kafka | 8057 |
+| `data-analytics-service` | Consommateur Kafka, statistiques en temps réel (SSE) | 8060 |
+| `releves-service` | Job Spring Batch, relevés et export CSV | 8061 |
+
+## Kafka
+
+- **Topic :** `operations-topic`, 3 partitions. La clé du message est l'id du compte : les opérations d'un compte restent dans l'ordre.
+- **Événement :** `OperationEvent(operationId, accountId, customerId, type, amount, balanceAfter, description, date)`, en JSON.
+- **Producteur :** `OperationService` enregistre l'opération, puis `OperationEventPublisher` l'envoie avec `KafkaTemplate`.
+- **Consommateur :** `AnalyticsService` (`@KafkaListener`, groupe `data-analytics-group`) met à jour les compteurs. Au démarrage, il relit le topic depuis le début (`ConsumerSeekAware`) : les statistiques sont reconstruites après un redémarrage.
+- **Temps réel :** `/analytics/stream` envoie les statistiques toutes les secondes en Server-Sent Events. `EventSource` ne peut pas envoyer le JWT : Angular lit le flux avec `fetch` et l'en-tête `Authorization`.
+
+## Spring Batch
+
+Le job `releveJob` a une étape `releveStep` traitée par paquets de 5 comptes :
+
+- **Reader :** la liste des comptes, lue dans `ebank-service` avec OpenFeign.
+- **Processor :** pour chaque compte, les opérations de la période, le solde initial, les totaux, le solde final et le contenu CSV. Le nom du client vient de `customer-service`.
+- **Writer :** enregistre les relevés dans H2.
+
+Le job se lance depuis Angular (conseiller), ou automatiquement le 1er de chaque mois à 2 h (`@Scheduled`).
+
+## API
+
+| Méthode | URL (via la Gateway) | Rôle |
+| --- | --- | --- |
+| POST | `/ebank-service/accounts/{id}/credit` et `/debit` | CONSEILLER |
+| POST | `/ebank-service/accounts/{id}/transfer` | CONSEILLER |
+| GET | `/ebank-service/accounts/{id}/operations` | CONSEILLER |
+| GET | `/data-analytics-service/analytics/stats` et `/stream` | CONSEILLER |
+| POST | `/releves-service/releves/generate?days=30` | CONSEILLER |
+| GET | `/releves-service/releves` | CONSEILLER (tous), CLIENT (les siens) |
+| GET | `/releves-service/releves/{id}/download` | CONSEILLER, CLIENT propriétaire |
+
+`releves-service` vérifie lui-même le JWT : un client ne voit et ne télécharge que ses relevés (attribut `customerId` de Keycloak).
+
+## Pages Angular
+
+- **Statistiques** (conseiller) : compteurs, montants, opérations par minute et dernières opérations, mis à jour en direct. Un formulaire enregistre un débit ou un crédit : l'effet est visible en une seconde.
+- **Relevés** (conseiller) : bouton « Générer (Spring Batch) » et téléchargement CSV de tous les relevés.
+- **Mes relevés** (client) : les relevés de ses comptes seulement.
+
+## Démarrage
+
+1. Kafka : `docker compose up -d` dans `kafka/`. Keycloak : `docker compose up -d` dans `keycloak/`.
+2. Dans IntelliJ : Discovery, Customer, Ebank, Credit, **DataAnalytics**, **Releves**, Gateway, puis Ebank Bot.
+3. Angular : `npm start` dans `angular-front`, puis http://localhost:4200.
+
+Les relevés sont en mémoire (H2) : ils sont effacés quand `releves-service` redémarre. Les événements restent dans Kafka.
