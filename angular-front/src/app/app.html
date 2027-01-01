@@ -10,10 +10,13 @@
           <li class="nav-item"><a class="nav-link" routerLink="/credit" routerLinkActive="active">Demander un crédit</a></li>
           <li class="nav-item"><a class="nav-link" routerLink="/mes-demandes" routerLinkActive="active">Mes demandes</a></li>
           <li class="nav-item"><a class="nav-link" routerLink="/telegram" routerLinkActive="active">Telegram</a></li>
+          <li class="nav-item"><a class="nav-link" routerLink="/releves" routerLinkActive="active">Mes relevés</a></li>
         }
         @if (authService.hasRole('CONSEILLER')) {
           <li class="nav-item"><a class="nav-link" routerLink="/conseiller" routerLinkActive="active">Espace conseiller</a></li>
           <li class="nav-item"><a class="nav-link" routerLink="/accounts" routerLinkActive="active">Comptes</a></li>
+          <li class="nav-item"><a class="nav-link" routerLink="/statistiques" routerLinkActive="active">Statistiques</a></li>
+          <li class="nav-item"><a class="nav-link" routerLink="/releves" routerLinkActive="active">Relevés</a></li>
         }
         @if (authService.isAuthenticated()) {
           <li class="nav-item"><a class="nav-link" routerLink="/bot" routerLinkActive="active">Chatbot</a></li>

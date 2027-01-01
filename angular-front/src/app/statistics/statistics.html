@@ -1,0 +1,102 @@
+<div class="d-flex align-items-center gap-2 mb-3">
+  <h1 class="mb-0">Statistiques en temps réel</h1>
+  @if (connected()) {
+    <span class="badge text-bg-success">En direct (Kafka)</span>
+  } @else {
+    <span class="badge text-bg-secondary">Déconnecté</span>
+  }
+</div>
+
+@if (stats(); as s) {
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="card"><div class="card-body">
+        <div class="text-muted">Opérations</div>
+        <div id="total" class="fs-3">{{ s.totalOperations }}</div>
+      </div></div>
+    </div>
+    <div class="col-md-3">
+      <div class="card"><div class="card-body">
+        <div class="text-muted">Crédits ({{ s.creditCount }})</div>
+        <div class="fs-3 text-success">{{ s.totalCredit | number: '1.2-2' }} DH</div>
+      </div></div>
+    </div>
+    <div class="col-md-3">
+      <div class="card"><div class="card-body">
+        <div class="text-muted">Débits ({{ s.debitCount }})</div>
+        <div class="fs-3 text-danger">{{ s.totalDebit | number: '1.2-2' }} DH</div>
+      </div></div>
+    </div>
+    <div class="col-md-3">
+      <div class="card"><div class="card-body">
+        <div class="text-muted">Comptes actifs</div>
+        <div class="fs-3">{{ (s.operationsByAccount | keyvalue).length }}</div>
+      </div></div>
+    </div>
+  </div>
+
+  <h2 class="h5">Opérations par minute (10 dernières minutes)</h2>
+  <div class="d-flex align-items-end gap-2 border-bottom mb-4" style="height: 140px">
+    @for (t of s.timeline; track t.minute) {
+      <div class="text-center flex-fill">
+        <small>{{ t.count }}</small>
+        <div class="bg-primary rounded-top" [style.height.px]="(t.count / maxPerMinute()) * 100"></div>
+        <small class="text-muted">{{ t.minute }}</small>
+      </div>
+    }
+  </div>
+}
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <h2 class="h5">Nouvelle opération</h2>
+    @if (message()) {
+      <div class="alert alert-success">{{ message() }}</div>
+    }
+    @if (errorMessage()) {
+      <div class="alert alert-danger">{{ errorMessage() }}</div>
+    }
+    <form (ngSubmit)="send()">
+      <label class="form-label" for="compte">Compte</label>
+      <select id="compte" class="form-select mb-2" name="accountId" [(ngModel)]="accountId">
+        @for (a of accounts(); track a.id) {
+          <option [value]="a.id">Client {{ a.customerId }} · {{ a.type }} · {{ a.balance | number: '1.2-2' }} DH</option>
+        }
+      </select>
+      <label class="form-label" for="type">Type</label>
+      <select id="type" class="form-select mb-2" name="type" [(ngModel)]="type">
+        <option value="credit">Crédit (versement)</option>
+        <option value="debit">Débit (retrait)</option>
+      </select>
+      <label class="form-label" for="montant">Montant (DH)</label>
+      <input id="montant" type="number" min="1" class="form-control mb-2" name="amount" [(ngModel)]="amount" />
+      <label class="form-label" for="description">Description</label>
+      <input id="description" class="form-control mb-3" name="description" [(ngModel)]="description" />
+      <button id="envoyer" type="submit" class="btn btn-primary" [disabled]="!accountId || amount <= 0">Enregistrer</button>
+    </form>
+  </div>
+
+  <div class="col-lg-8">
+    <h2 class="h5">Dernières opérations</h2>
+    <table class="table table-sm">
+      <thead>
+        <tr><th>Date</th><th>Compte</th><th>Client</th><th>Type</th><th>Montant</th><th>Solde après</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        @for (op of stats()?.lastOperations ?? []; track op.operationId) {
+          <tr>
+            <td>{{ op.date | date: 'dd/MM HH:mm:ss' }}</td>
+            <td>{{ op.accountId.substring(0, 8) }}</td>
+            <td>{{ op.customerId }}</td>
+            <td><span class="badge" [class]="op.type === 'CREDIT' ? 'text-bg-success' : 'text-bg-danger'">{{ op.type }}</span></td>
+            <td>{{ op.amount | number: '1.2-2' }} DH</td>
+            <td>{{ op.balanceAfter | number: '1.2-2' }} DH</td>
+            <td>{{ op.description }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="7" class="text-muted">Aucune opération reçue pour le moment.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

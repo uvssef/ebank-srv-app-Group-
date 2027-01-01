@@ -7,6 +7,8 @@ import { Forbidden } from './forbidden/forbidden';
 import { authGuard } from './guards/auth-guard';
 import { Home } from './home/home';
 import { MyCredits } from './my-credits/my-credits';
+import { Releves } from './releves/releves';
+import { Statistics } from './statistics/statistics';
 import { TelegramLink } from './telegram-link/telegram-link';
 
 export const routes: Routes = [
@@ -18,5 +20,7 @@ export const routes: Routes = [
   { path: 'telegram', component: TelegramLink, canActivate: [authGuard('CLIENT')] },
   { path: 'accounts', component: Accounts, canActivate: [authGuard('CONSEILLER')] },
   { path: 'conseiller', component: AdvisorCredits, canActivate: [authGuard('CONSEILLER')] },
+  { path: 'statistiques', component: Statistics, canActivate: [authGuard('CONSEILLER')] },
+  { path: 'releves', component: Releves, canActivate: [authGuard()] },
   { path: '**', redirectTo: '' },
 ];
