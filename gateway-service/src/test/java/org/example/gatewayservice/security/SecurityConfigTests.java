@@ -45,7 +45,9 @@ class SecurityConfigTests {
             "GET, /credit-service/api/credits/CR-2026-4F9A1C2B",
             "POST, /credit-service/api/telegram/code",
             "GET, /credit-service/api/telegram/association",
-            "GET, /ebank-bot/chat"
+            "GET, /ebank-bot/chat",
+            "GET, /data-analytics-service/analytics/stream",
+            "GET, /releves-service/releves"
     })
     void sansTokenRetourne401(String method, String uri) {
         client.method(HttpMethod.valueOf(method)).uri(uri).exchange().expectStatus().isUnauthorized();
@@ -66,7 +68,11 @@ class SecurityConfigTests {
             "CONSEILLER, POST, /credit-service/mcp",
             "CONSEILLER, POST, /customer-service/mcp",
             "CONSEILLER, GET, /ebank-service/actuator/env",
-            "CONSEILLER, GET, /service-inconnu/test"
+            "CONSEILLER, GET, /service-inconnu/test",
+            "CLIENT, GET, /data-analytics-service/analytics/stream",
+            "CLIENT, POST, /ebank-service/accounts/abc/credit",
+            "CLIENT, POST, /releves-service/releves/generate",
+            "CONSEILLER, DELETE, /releves-service/releves/1"
     })
     void mauvaisRoleRetourne403(String role, String method, String uri) {
         as(role).method(HttpMethod.valueOf(method)).uri(uri).exchange().expectStatus().isForbidden();
@@ -86,7 +92,13 @@ class SecurityConfigTests {
             "CONSEILLER, GET, /credit-service/api/credits/statistiques",
             "CONSEILLER, GET, /credit-service/api/credits/CR-2026-4F9A1C2B",
             "CONSEILLER, PUT, /credit-service/api/credits/CR-2026-4F9A1C2B/decision",
-            "CONSEILLER, GET, /ebank-service/accounts"
+            "CONSEILLER, GET, /ebank-service/accounts",
+            "CONSEILLER, POST, /ebank-service/accounts/abc/credit",
+            "CONSEILLER, GET, /data-analytics-service/analytics/stream",
+            "CONSEILLER, POST, /releves-service/releves/generate",
+            "CONSEILLER, GET, /releves-service/releves",
+            "CLIENT, GET, /releves-service/releves",
+            "CLIENT, GET, /releves-service/releves/1/download"
     })
     void bonRoleEstAutorise(String role, String method, String uri) {
         as(role).method(HttpMethod.valueOf(method)).uri(uri).exchange().expectStatus().isNotFound();

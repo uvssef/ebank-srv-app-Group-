@@ -23,6 +23,7 @@ public class SecurityConfig {
     private static final String CONSEILLER = "CONSEILLER";
     private static final String CREDITS = "/credit-service/api/credits";
     private static final String TELEGRAM = "/credit-service/api/telegram";
+    private static final String RELEVES = "/releves-service/releves";
 
     @Bean
     SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
@@ -51,6 +52,13 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.POST, TELEGRAM + "/code").hasRole(CLIENT)
                         .pathMatchers(HttpMethod.GET, TELEGRAM + "/association").hasRole(CLIENT)
                         .pathMatchers(HttpMethod.DELETE, TELEGRAM + "/association").hasRole(CLIENT)
+
+                        // statistiques en temps reel (Kafka) : toute la banque, donc conseiller
+                        .pathMatchers(HttpMethod.GET, "/data-analytics-service/analytics/**").hasRole(CONSEILLER)
+
+                        // releves (Spring Batch) : le conseiller lance le job, releves-service filtre par client
+                        .pathMatchers(HttpMethod.POST, RELEVES + "/generate").hasRole(CONSEILLER)
+                        .pathMatchers(HttpMethod.GET, RELEVES, RELEVES + "/*/download").hasAnyRole(CLIENT, CONSEILLER)
 
                         // chatbot
                         .pathMatchers(HttpMethod.GET, "/ebank-bot/chat", "/ebank-bot/chat/stream").authenticated()
