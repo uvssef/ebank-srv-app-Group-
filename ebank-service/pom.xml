@@ -95,6 +95,12 @@
         </dependency>
 
 
+        <!-- Kafka : publication des evenements d'operations -->
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka</artifactId>
+        </dependency>
+
         <!-- Serveur MCP -->
         <dependency>
             <groupId>org.springframework.ai</groupId>

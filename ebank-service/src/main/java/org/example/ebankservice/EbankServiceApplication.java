@@ -1,13 +1,18 @@
 
 package org.example.ebankservice;
 
+import org.example.ebankservice.entities.AccountOperation;
 import org.example.ebankservice.entities.BankAccount;
+import org.example.ebankservice.entities.OperationType;
+import org.example.ebankservice.repository.AccountOperationRepository;
 import org.example.ebankservice.services.EbankService;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.cloud.openfeign.EnableFeignClients;
+
+import java.time.LocalDateTime;
 
 @SpringBootApplication
 @EnableFeignClients
@@ -18,7 +23,7 @@ public class EbankServiceApplication {
     }
 
     @Bean
-    CommandLineRunner commandLineRunner(EbankService ebankService) {
+    CommandLineRunner commandLineRunner(EbankService ebankService, AccountOperationRepository operationRepository) {
         return args -> {
             for (int i = 1; i <= 3; i++) {
                 for (int j = 0; j < 5; j++) {
@@ -28,6 +33,9 @@ public class EbankServiceApplication {
                                     .balance(1000 + Math.random() * 60000)
                                     .customerId(i)
                                     .build());
+                    // Historique de démo (sans événement Kafka) : le dépôt initial donne le solde actuel
+                    operationRepository.save(new AccountOperation(LocalDateTime.now().minusDays(20 + j),
+                            save.getBalance(), OperationType.CREDIT, "Dépôt initial", save));
                 }
             }
         };
