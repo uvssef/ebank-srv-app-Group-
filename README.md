@@ -329,12 +329,12 @@ Le chatbot refuse de donner les comptes d'un autre client :
 
 ## Description
 
-Chaque débit ou crédit d'un compte publie un événement dans **Kafka**. `data-analytics-service` consomme ces événements et envoie des statistiques en temps réel au conseiller. `releves-service` produit les relevés de compte avec un job **Spring Batch**, téléchargeables en CSV par le conseiller et par le client.
+Chaque débit ou crédit d'un compte publie un événement dans **Kafka**. `data-analytics-service` calcule les statistiques avec **Kafka Streams** et les envoie en temps réel au conseiller. `releves-service` produit les relevés mensuels avec un job **Spring Batch**, téléchargeables en CSV par le conseiller et par le client.
 
 ## Architecture
 
 ```
-Angular ──► Gateway (JWT) ──► ebank-service ──(operations-topic)──► Kafka ──► data-analytics-service ──(SSE)──► Angular
+Angular ──► Gateway (JWT) ──► ebank-service ──(operations-topic)──► Kafka ──► data-analytics-service (Kafka Streams) ──(SSE)──► Angular
                           └─► releves-service ──(OpenFeign)──► ebank-service + customer-service
 ```
 
@@ -342,26 +342,35 @@ Angular ──► Gateway (JWT) ──► ebank-service ──(operations-topic)
 | --- | --- | ---: |
 | `kafka/docker-compose.yml` | Kafka en mode KRaft (sans Zookeeper) | 9092 |
 | `ebank-service` | + opérations (débit, crédit, virement) et producteur Kafka | 8057 |
-| `data-analytics-service` | Consommateur Kafka, statistiques en temps réel (SSE) | 8060 |
-| `releves-service` | Job Spring Batch, relevés et export CSV | 8061 |
+| `data-analytics-service` | Kafka Streams, statistiques en temps réel (SSE) | 8060 |
+| `releves-service` | Job Spring Batch, relevés mensuels et export CSV | 8061 |
 
 ## Kafka
 
 - **Topic :** `operations-topic`, 3 partitions. La clé du message est l'id du compte : les opérations d'un compte restent dans l'ordre.
 - **Événement :** `OperationEvent(operationId, accountId, customerId, type, amount, balanceAfter, description, date)`, en JSON.
-- **Producteur :** `OperationService` enregistre l'opération, puis `OperationEventPublisher` l'envoie avec `KafkaTemplate`.
-- **Consommateur :** `AnalyticsService` (`@KafkaListener`, groupe `data-analytics-group`) met à jour les compteurs. Au démarrage, il relit le topic depuis le début (`ConsumerSeekAware`) : les statistiques sont reconstruites après un redémarrage.
+- **Producteur après le commit :** `OperationService` publie un événement Spring. `OperationEventPublisher` l'envoie à Kafka avec `@TransactionalEventListener(phase = AFTER_COMMIT)`. Si la transaction est annulée (ex. virement vers un compte inexistant), rien n'est envoyé.
+- **Kafka Streams :** `OperationsTopology` lit le topic et remplit 4 state stores :
+
+| State store | Calcul |
+| --- | --- |
+| `totaux-par-compte` | débits et crédits de chaque compte (nombre, total, dernier solde) |
+| `totaux-par-compte-et-jour` | même calcul par fenêtre d'un jour : totaux sur une période |
+| `stats-globales` | chiffres de la banque et 10 dernières opérations |
+| `operations-par-minute` | nombre d'opérations par fenêtre d'une minute |
+
+Les stores sont sauvegardés dans Kafka (changelog) : les statistiques sont restaurées au redémarrage. L'API les lit avec les *interactive queries*.
 - **Temps réel :** `/analytics/stream` envoie les statistiques toutes les secondes en Server-Sent Events. `EventSource` ne peut pas envoyer le JWT : Angular lit le flux avec `fetch` et l'en-tête `Authorization`.
 
 ## Spring Batch
 
-Le job `releveJob` a une étape `releveStep` traitée par paquets de 5 comptes :
+Le job `releveJob` reçoit un **mois** en paramètre (ex. `2026-12`). Son étape `releveStep` traite les comptes par paquets de 5 :
 
 - **Reader :** la liste des comptes, lue dans `ebank-service` avec OpenFeign.
-- **Processor :** pour chaque compte, les opérations de la période, le solde initial, les totaux, le solde final et le contenu CSV. Le nom du client vient de `customer-service`.
-- **Writer :** enregistre les relevés dans H2.
+- **Processor :** les opérations du mois, le solde initial, les totaux, le solde final et le CSV. Il retourne `null` pour un compte **sans opération** ce mois-ci : Spring Batch l'ignore (compté dans `comptesSansOperation`).
+- **Writer :** enregistre les relevés. Un relevé est **unique par compte et par mois** (contrainte `uk_releve_compte_mois`) : si le job est relancé pour le même mois, le relevé existant est mis à jour, sans doublon.
 
-Le job se lance depuis Angular (conseiller), ou automatiquement le 1er de chaque mois à 2 h (`@Scheduled`).
+Le job se lance depuis Angular (conseiller), ou automatiquement le 1er de chaque mois à 2 h pour le mois précédent (`@Scheduled`).
 
 ## API
 
@@ -371,7 +380,8 @@ Le job se lance depuis Angular (conseiller), ou automatiquement le 1er de chaque
 | POST | `/ebank-service/accounts/{id}/transfer` | CONSEILLER |
 | GET | `/ebank-service/accounts/{id}/operations` | CONSEILLER |
 | GET | `/data-analytics-service/analytics/stats` et `/stream` | CONSEILLER |
-| POST | `/releves-service/releves/generate?days=30` | CONSEILLER |
+| GET | `/data-analytics-service/analytics/comptes?debut=2027-01-01&fin=2027-01-31` | CONSEILLER |
+| POST | `/releves-service/releves/generate?mois=2026-12` | CONSEILLER |
 | GET | `/releves-service/releves` | CONSEILLER (tous), CLIENT (les siens) |
 | GET | `/releves-service/releves/{id}/download` | CONSEILLER, CLIENT propriétaire |
 
@@ -379,9 +389,20 @@ Le job se lance depuis Angular (conseiller), ou automatiquement le 1er de chaque
 
 ## Pages Angular
 
-- **Statistiques** (conseiller) : compteurs, montants, opérations par minute et dernières opérations, mis à jour en direct. Un formulaire enregistre un débit ou un crédit : l'effet est visible en une seconde.
-- **Relevés** (conseiller) : bouton « Générer (Spring Batch) » et téléchargement CSV de tous les relevés.
+- **Statistiques** (conseiller) : compteurs, montants, opérations par minute et dernières opérations, mis à jour en direct ; **totaux des débits et crédits par compte**, sur toute la période ou entre deux dates. Un formulaire enregistre un débit ou un crédit : l'effet est visible en une seconde.
+- **Relevés** (conseiller) : choix du mois, bouton « Générer (Spring Batch) » et téléchargement CSV.
 - **Mes relevés** (client) : les relevés de ses comptes seulement.
+
+## Résultats des tests
+
+| Test | Résultat |
+| --- | --- |
+| 3 opérations + 1 virement vers un compte inexistant | 404, 3 événements seulement dans Kafka (rollback = pas d'événement) |
+| Totaux par compte, aujourd'hui / juin 2026 | 2 comptes / liste vide |
+| Job `2026-12`, puis relancé | 15 relevés, toujours 15 (aucun doublon) |
+| Job `2027-01` | 2 relevés, 13 comptes sans opération ignorés |
+| Mois futur ou invalide | 400 avec un message clair |
+| `client1` | 7 relevés, tous du client 1 |
 
 ## Démarrage
 
@@ -389,4 +410,4 @@ Le job se lance depuis Angular (conseiller), ou automatiquement le 1er de chaque
 2. Dans IntelliJ : Discovery, Customer, Ebank, Credit, **DataAnalytics**, **Releves**, Gateway, puis Ebank Bot.
 3. Angular : `npm start` dans `angular-front`, puis http://localhost:4200.
 
-Les relevés sont en mémoire (H2) : ils sont effacés quand `releves-service` redémarre. Les événements restent dans Kafka.
+Les relevés sont en mémoire (H2) : ils sont effacés quand `releves-service` redémarre. Les événements et les statistiques restent dans Kafka.
