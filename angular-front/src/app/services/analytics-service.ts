@@ -3,7 +3,7 @@ import { inject, Service } from '@angular/core';
 import { Observable } from 'rxjs';
 import { GATEWAY_URL } from '../app.settings';
 import { Account } from '../model/account.model';
-import { Stats } from '../model/stats.model';
+import { AccountTotals, Stats } from '../model/stats.model';
 import { AuthService } from './auth-service';
 
 @Service()
@@ -48,6 +48,14 @@ export class AnalyticsService {
       // quand on quitte la page : on ferme la connexion
       return () => controller.abort();
     });
+  }
+
+  // totaux par compte calcules par Kafka Streams ; dates vides = depuis le debut
+  getTotalsByAccount(debut: string, fin: string): Observable<AccountTotals[]> {
+    const params: Record<string, string> = {};
+    if (debut) params['debut'] = debut;
+    if (fin) params['fin'] = fin;
+    return this.http.get<AccountTotals[]>(GATEWAY_URL + '/data-analytics-service/analytics/comptes', { params });
   }
 
   getAccounts(): Observable<Account[]> {

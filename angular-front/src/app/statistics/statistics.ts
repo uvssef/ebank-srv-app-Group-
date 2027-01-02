@@ -1,14 +1,14 @@
-import { DatePipe, DecimalPipe, KeyValuePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, OnDestroy, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subscription, timer } from 'rxjs';
 import { Account } from '../model/account.model';
-import { Stats } from '../model/stats.model';
+import { AccountTotals, Stats } from '../model/stats.model';
 import { AnalyticsService } from '../services/analytics-service';
 import { errorMessageOf } from '../services/api-error';
 
 @Component({
-  imports: [DatePipe, DecimalPipe, KeyValuePipe, FormsModule],
+  imports: [DatePipe, DecimalPipe, FormsModule],
   selector: 'app-statistics',
   templateUrl: './statistics.html',
 })
@@ -19,6 +19,11 @@ export class Statistics implements OnDestroy {
   stats = signal<Stats | undefined>(undefined);
   connected = signal(false);
   accounts = signal<Account[]>([]);
+  // totaux par compte et par periode (Kafka Streams)
+  totals = signal<AccountTotals[]>([]);
+  debut = '';
+  fin = '';
+  private lastTotal = -1;
   // hauteur maximale du graphique
   maxPerMinute = computed(() => Math.max(1, ...(this.stats()?.timeline ?? []).map((t) => t.count)));
 
@@ -44,11 +49,23 @@ export class Statistics implements OnDestroy {
     this.subscription = this.analyticsService.stream().subscribe({
       next: (stats) => {
         this.stats.set(stats);
-        this.connected.set(true);
+        this.connected.set(stats.ready);
+        // nouvelle operation recue : on recharge les totaux par compte
+        if (stats.ready && stats.totalOperations !== this.lastTotal) {
+          this.lastTotal = stats.totalOperations;
+          this.loadTotals();
+        }
       },
       // connexion perdue : nouvel essai dans 3 secondes
       error: () => this.retry(),
       complete: () => this.retry(),
+    });
+  }
+
+  loadTotals() {
+    this.analyticsService.getTotalsByAccount(this.debut, this.fin).subscribe({
+      next: (totals) => this.totals.set(totals),
+      error: (error) => this.errorMessage.set(errorMessageOf(error, 'Impossible de charger les totaux par compte.')),
     });
   }
 

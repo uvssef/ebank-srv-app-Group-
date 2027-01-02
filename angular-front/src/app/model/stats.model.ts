@@ -17,18 +17,30 @@ export interface Stats {
   creditCount: number;
   totalDebit: number;
   totalCredit: number;
-  operationsByAccount: Record<string, number>;
+  ready: boolean;
   timeline: { minute: string; count: number }[];
   lastOperations: OperationEvent[];
 }
 
-// Releve produit par le job Spring Batch de releves-service
+// Totaux d'un compte calcules par Kafka Streams
+export interface AccountTotals {
+  accountId: string;
+  customerId: number;
+  debitCount: number;
+  creditCount: number;
+  totalDebit: number;
+  totalCredit: number;
+  lastBalance: number;
+}
+
+// Releve mensuel produit par le job Spring Batch de releves-service
 export interface Releve {
   id: number;
   accountId: string;
   accountType: string;
   customerId: number;
   customerName: string;
+  mois: string;
   periodStart: string;
   periodEnd: string;
   openingBalance: number;
@@ -41,7 +53,8 @@ export interface Releve {
 
 export interface JobResult {
   status: string;
+  mois: string;
   relevesGeneres: number;
-  periode: string;
+  comptesSansOperation: number;
   erreurs?: string[];
 }

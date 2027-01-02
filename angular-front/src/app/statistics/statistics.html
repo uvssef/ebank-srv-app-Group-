@@ -30,7 +30,7 @@
     <div class="col-md-3">
       <div class="card"><div class="card-body">
         <div class="text-muted">Comptes actifs</div>
-        <div class="fs-3">{{ (s.operationsByAccount | keyvalue).length }}</div>
+        <div class="fs-3">{{ totals().length }}</div>
       </div></div>
     </div>
   </div>
@@ -46,6 +46,40 @@
     }
   </div>
 }
+
+<h2 class="h5">Totaux par compte et par période (Kafka Streams)</h2>
+<div class="d-flex flex-wrap align-items-end gap-2 mb-2">
+  <div>
+    <label class="form-label" for="debut">Du</label>
+    <input id="debut" type="date" class="form-control" name="debut" [(ngModel)]="debut" />
+  </div>
+  <div>
+    <label class="form-label" for="fin">Au</label>
+    <input id="fin" type="date" class="form-control" name="fin" [(ngModel)]="fin" />
+  </div>
+  <button id="afficher" type="button" class="btn btn-outline-primary" (click)="loadTotals()">Afficher</button>
+  <small class="text-muted">Dates vides : depuis le début</small>
+</div>
+<table class="table table-sm mb-4">
+  <thead>
+    <tr><th>Compte</th><th>Client</th><th>Crédits</th><th>Total crédits</th><th>Débits</th><th>Total débits</th><th>Solde</th></tr>
+  </thead>
+  <tbody>
+    @for (t of totals(); track t.accountId) {
+      <tr>
+        <td>{{ t.accountId.substring(0, 8) }}</td>
+        <td>{{ t.customerId }}</td>
+        <td>{{ t.creditCount }}</td>
+        <td class="text-success">+{{ t.totalCredit | number: '1.2-2' }} DH</td>
+        <td>{{ t.debitCount }}</td>
+        <td class="text-danger">-{{ t.totalDebit | number: '1.2-2' }} DH</td>
+        <td>{{ t.lastBalance | number: '1.2-2' }} DH</td>
+      </tr>
+    } @empty {
+      <tr><td colspan="7" class="text-muted">Aucune opération sur cette période.</td></tr>
+    }
+  </tbody>
+</table>
 
 <div class="row g-4">
   <div class="col-lg-4">

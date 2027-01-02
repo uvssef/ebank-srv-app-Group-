@@ -14,9 +14,9 @@ export class ReleveService {
     return this.http.get<Releve[]>(this.url);
   }
 
-  // conseiller : lance le job Spring Batch
-  generate(days: number): Observable<JobResult> {
-    return this.http.post<JobResult>(this.url + '/generate', null, { params: { days } });
+  // conseiller : lance le job Spring Batch pour un mois (format 2026-12)
+  generate(mois: string): Observable<JobResult> {
+    return this.http.post<JobResult>(this.url + '/generate', null, { params: { mois } });
   }
 
   // le fichier passe par HttpClient pour envoyer le JWT

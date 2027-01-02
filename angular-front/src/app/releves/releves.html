@@ -3,10 +3,10 @@
 @if (authService.hasRole('CONSEILLER')) {
   <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
     <div>
-      <label class="form-label" for="jours">Période (derniers jours)</label>
-      <input id="jours" type="number" min="1" max="366" class="form-control" name="days" [(ngModel)]="days" />
+      <label class="form-label" for="mois">Mois</label>
+      <input id="mois" type="month" class="form-control" name="mois" [(ngModel)]="mois" />
     </div>
-    <button id="generer" type="button" class="btn btn-primary" [disabled]="running()" (click)="generate()">
+    <button id="generer" type="button" class="btn btn-primary" [disabled]="running() || !mois" (click)="generate()">
       {{ running() ? 'Job en cours…' : 'Générer (Spring Batch)' }}
     </button>
   </div>
@@ -22,9 +22,9 @@
   <table class="table">
     <thead>
       <tr>
+        <th>Mois</th>
         <th>Compte</th>
         <th>Client</th>
-        <th>Période</th>
         <th>Solde initial</th>
         <th>Crédits</th>
         <th>Débits</th>
@@ -36,9 +36,9 @@
     <tbody>
       @for (r of list; track r.id) {
         <tr>
+          <td>{{ r.mois }}</td>
           <td>{{ r.accountId.substring(0, 8) }} <small class="text-muted">{{ r.accountType }}</small></td>
           <td>{{ r.customerName }}</td>
-          <td>{{ r.periodStart | date: 'dd/MM/yyyy' }} → {{ r.periodEnd | date: 'dd/MM/yyyy' }}</td>
           <td>{{ r.openingBalance | number: '1.2-2' }}</td>
           <td class="text-success">+{{ r.totalCredit | number: '1.2-2' }}</td>
           <td class="text-danger">-{{ r.totalDebit | number: '1.2-2' }}</td>
