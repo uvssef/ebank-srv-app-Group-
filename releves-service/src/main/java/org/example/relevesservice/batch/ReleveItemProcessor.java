@@ -9,6 +9,7 @@ import org.example.relevesservice.model.Operation;
 import org.springframework.batch.item.ItemProcessor;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
@@ -16,22 +17,25 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-// PROCESSOR : transforme un compte en relevé (opérations de la période, soldes, totaux, CSV)
+// PROCESSOR : transforme un compte en relevé du mois (opérations, soldes, totaux, CSV).
+// Retourne null si le compte n'a aucune opération ce mois-ci : Spring Batch ignore alors ce compte.
 public class ReleveItemProcessor implements ItemProcessor<Account, Releve> {
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private final EbankRestClient ebankRestClient;
     private final CustomerRestClient customerRestClient;
+    private final YearMonth mois;
     private final LocalDate start;
     private final LocalDate end;
     // un client a plusieurs comptes : on ne demande son nom qu'une fois
     private final Map<Long, String> names = new HashMap<>();
 
     public ReleveItemProcessor(EbankRestClient ebankRestClient, CustomerRestClient customerRestClient,
-                               LocalDate start, LocalDate end) {
+                               YearMonth mois) {
         this.ebankRestClient = ebankRestClient;
         this.customerRestClient = customerRestClient;
-        this.start = start;
-        this.end = end;
+        this.mois = mois;
+        this.start = mois.atDay(1);
+        this.end = mois.atEndOfMonth();
     }
 
     @Override
@@ -48,6 +52,8 @@ public class ReleveItemProcessor implements ItemProcessor<Account, Releve> {
         List<Operation> period = all.stream()
                 .filter(op -> !op.operationDate().isBefore(from) && op.operationDate().isBefore(to))
                 .toList();
+        // pas d'opération ce mois-ci : pas de relevé (le compte est filtré)
+        if (period.isEmpty()) return null;
         double credit = period.stream().filter(op -> "CREDIT".equals(op.type())).mapToDouble(Operation::amount).sum();
         double debit = period.stream().filter(op -> "DEBIT".equals(op.type())).mapToDouble(Operation::amount).sum();
         double opening = closing - credit + debit;
@@ -57,7 +63,7 @@ public class ReleveItemProcessor implements ItemProcessor<Account, Releve> {
         StringBuilder csv = new StringBuilder();
         csv.append("Relevé de compte;").append(account.id()).append('\n');
         csv.append("Client;").append(customerName).append('\n');
-        csv.append("Période;du ").append(start).append(" au ").append(end).append('\n');
+        csv.append("Mois;").append(mois).append(" (du ").append(start).append(" au ").append(end).append(")\n");
         csv.append("Solde initial;").append(format(opening)).append(";MAD\n\n");
         csv.append("Date;Description;Débit;Crédit\n");
         for (Operation op : period) {
@@ -73,6 +79,7 @@ public class ReleveItemProcessor implements ItemProcessor<Account, Releve> {
         releve.setAccountType(account.type());
         releve.setCustomerId(account.customerId());
         releve.setCustomerName(customerName);
+        releve.setMois(mois.toString());
         releve.setPeriodStart(start);
         releve.setPeriodEnd(end);
         releve.setOpeningBalance(opening);

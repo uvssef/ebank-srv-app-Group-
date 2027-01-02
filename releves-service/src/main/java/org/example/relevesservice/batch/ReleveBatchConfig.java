@@ -19,7 +19,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
 
-import java.time.LocalDate;
+import java.time.YearMonth;
 
 // Job Spring Batch : READER (comptes) -> PROCESSOR (relevé) -> WRITER (base de données)
 @Configuration
@@ -52,18 +52,24 @@ public class ReleveBatchConfig {
         return new ListItemReader<>(ebankRestClient.getAccounts());
     }
 
-    // PROCESSOR : la période vient des paramètres du job
+    // PROCESSOR : le mois (ex. 2026-12) vient des paramètres du job
     @Bean
     @StepScope
     public ReleveItemProcessor releveProcessor(EbankRestClient ebankRestClient, CustomerRestClient customerRestClient,
-                                               @Value("#{jobParameters['start']}") String start,
-                                               @Value("#{jobParameters['end']}") String end) {
-        return new ReleveItemProcessor(ebankRestClient, customerRestClient, LocalDate.parse(start), LocalDate.parse(end));
+                                               @Value("#{jobParameters['mois']}") String mois) {
+        return new ReleveItemProcessor(ebankRestClient, customerRestClient, YearMonth.parse(mois));
     }
 
-    // WRITER : enregistre les relevés du paquet
+    // WRITER : si le relevé du compte pour ce mois existe déjà (job relancé), on le met à jour
+    // au lieu d'en créer un second
     @Bean
     public ItemWriter<Releve> releveWriter(ReleveRepository releveRepository) {
-        return chunk -> releveRepository.saveAll(chunk.getItems());
+        return chunk -> {
+            for (Releve releve : chunk.getItems()) {
+                releveRepository.findByAccountIdAndMois(releve.getAccountId(), releve.getMois())
+                        .ifPresent(existing -> releve.setId(existing.getId()));
+                releveRepository.save(releve);
+            }
+        };
     }
 }
