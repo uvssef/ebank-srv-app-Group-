@@ -16,7 +16,7 @@
     <artifactId>data-analytics-service</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>data-analytics-service</name>
-    <description>Statistiques en temps reel a partir des evenements Kafka</description>
+    <description>Statistiques en temps reel avec Kafka Streams</description>
 
     <properties>
         <java.version>21</java.version>
@@ -37,10 +37,14 @@
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
-        <!-- Kafka : consommation des evenements d'operations -->
+        <!-- Kafka Streams : calcul des statistiques sur le flux d'operations -->
         <dependency>
             <groupId>org.springframework.kafka</groupId>
             <artifactId>spring-kafka</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-streams</artifactId>
         </dependency>
 
         <!-- Eureka Client -->
