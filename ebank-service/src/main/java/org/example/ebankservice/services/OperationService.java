@@ -4,9 +4,9 @@ import org.example.ebankservice.entities.AccountOperation;
 import org.example.ebankservice.entities.BankAccount;
 import org.example.ebankservice.entities.OperationType;
 import org.example.ebankservice.events.OperationEvent;
-import org.example.ebankservice.events.OperationEventPublisher;
 import org.example.ebankservice.repository.AccountOperationRepository;
 import org.example.ebankservice.repository.BankAccountRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,15 +15,15 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.List;
 
-// Débit, crédit et virement : chaque opération enregistrée publie un événement Kafka
+// Débit, crédit et virement : chaque opération enregistrée produit un événement Kafka
 @Service
 public class OperationService {
     private final BankAccountRepository accountRepository;
     private final AccountOperationRepository operationRepository;
-    private final OperationEventPublisher publisher;
+    private final ApplicationEventPublisher publisher;
 
     public OperationService(BankAccountRepository accountRepository, AccountOperationRepository operationRepository,
-                            OperationEventPublisher publisher) {
+                            ApplicationEventPublisher publisher) {
         this.accountRepository = accountRepository;
         this.operationRepository = operationRepository;
         this.publisher = publisher;
@@ -63,8 +63,8 @@ public class OperationService {
         accountRepository.save(account);
         AccountOperation op = operationRepository.save(
                 new AccountOperation(LocalDateTime.now(), amount, type, description, account));
-        // après l'enregistrement : on publie l'événement dans Kafka
-        publisher.publish(new OperationEvent(op.getId(), account.getId(), account.getCustomerId(),
+        // événement Spring : il n'est envoyé à Kafka qu'après le commit (OperationEventPublisher)
+        publisher.publishEvent(new OperationEvent(op.getId(), account.getId(), account.getCustomerId(),
                 type.name(), amount, account.getBalance(), description, op.getOperationDate()));
         return op;
     }
